@@ -1,0 +1,230 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -288,
+        -16
+      ],
+      "id": "31ecf6b5-1cc8-4723-b2b9-4e598e169a35",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ma2yscVJiW0ouDTp",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputText": "=Subject: {{ $json.subject }}\nFrom: {{ $json.from.text }}\nBody: {{ $json.text || $json.snippet }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "Interview_or_Test_Invitation",
+              "description": "Emails from HR, recruiters, or organizations inviting me to a job interview, technical assessment, MCQ test, or screening call, especially those requesting confirmation of availability."
+            },
+            {
+              "category": "Job_Application_Update",
+              "description": "Automated application acknowledgments, status updates, portal confirmations, or rejection notices from employers or job boards that do not require an availability confirmation reply."
+            },
+            {
+              "category": "Other_or_General",
+              "description": "Newsletters, promotional emails, OTPs, or general personal messages unrelated to job interviews or assessments."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        -64,
+        -16
+      ],
+      "id": "48d6839c-4490-4c10-8913-e53965b9471e",
+      "name": "Text Classifier"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -176,
+        176
+      ],
+      "id": "4666e44d-14e8-43e9-a5db-7bd1fe15f7a9",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5hwHldZvw03Cznhj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an executive assistant drafting a concise, polite email reply on behalf of Wajid Mehmood. Write a 3-4 sentence confirmation reply accepting the interview/assessment invitation below, confirming availability for the stated date and time, and signing off as \"Best regards, Wajid Mehmood\". Return ONLY the email body text (no subject line).\n\nIncoming Email:\nSubject: {{ $json.subject }}\nFrom: {{ $json.from.text }}\nBody: {{ $json.text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -224
+      ],
+      "id": "17f6c042-9384-4fc1-a95b-99aa4c358c7c",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5hwHldZvw03Cznhj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Gmail Trigger').item.json.subject }}",
+        "message": "={{ $json.content.parts[0].text }}",
+        "options": {
+          "threadId": "={{ $('Gmail Trigger').item.json.threadId }}",
+          "sendTo": "={{ $('Gmail Trigger').item.json.from.value[0].address }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        -224
+      ],
+      "id": "d66221c7-46d9-46ef-a300-f82fd3ca8c73",
+      "name": "Create a draft",
+      "webhookId": "0fda7cee-9060-4791-820d-50e2f57ccdec",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ma2yscVJiW0ouDTp",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        0
+      ],
+      "id": "5ab94f93-1e78-400b-8543-5fe58bb9abd5",
+      "name": "Mark a message as read",
+      "webhookId": "8164076b-b89e-43f6-b3a4-ef75c479daeb",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ma2yscVJiW0ouDTp",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Text Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Text Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Classifier": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "10566738-32da-4638-8548-c92fe03e9d24",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4b40ccddfc90663c0576a7be0b36cc5cd6c6094f87b8826c5bb40d3f19473c93"
+  },
+  "nodeGroups": [],
+  "id": "vVQRI6FKpGSaFXUx",
+  "tags": []
+}
